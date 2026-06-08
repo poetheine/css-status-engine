@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>css-status-engine — Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <!--
+    css-status-engine.css
+    ─────────────────────
+    Core engine: data-* selector rules, animations, compound conditions.
+    Import this in any project. Do not modify for theming — override tokens below.
+    Defines: --cse-color-ok/warn/critical/dead, --cse-bg-*, --cse-pulse-duration, --cse-fade-duration
+  -->
+  <link rel="stylesheet" href="css-status-engine.css">
+
+  <style>
+    /* ── Reset ───────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── CSE Token Overrides — dark industrial theme ─────────────────────── */
+    /*
+      css-status-engine.css default tokens can be overridden here.
+      All engine selector rules consume these variables automatically.
+    */
+    :root {
+      --cse-color-ok:       #22d3a0;
+      --cse-color-warn:     #f59e0b;
+      --cse-color-critical: #f43f5e;
+      --cse-color-dead:     #374151;
+      --cse-bg-ok:          rgba(34, 211, 160, 0.07);
+      --cse-bg-warn:        rgba(245, 158, 11, 0.07);
+      --cse-bg-critical:    rgba(244, 63, 94, 0.07);
+
+      /* Demo layout tokens — not part of css-status-engine */
+      --bg:              #0a0c0f;
+      --bg-panel:        #0f1318;
+      --bg-card:         #141820;
+      --border:          #1e2530;
+      --border-bright:   #2a3444;
+      --text-primary:    #e2e8f0;
+      --text-secondary:  #64748b;
+      --text-dim:        #2d3748;
+      --font-mono:       'IBM Plex Mono', monospace;
+      --font-sans:       'IBM Plex Sans', sans-serif;
+    }
+
+    /* ── Demo-only animations ────────────────────────────────────────────── */
+    /* scan, dot-blink are specific to this demo UI — not part of the engine */
+    @keyframes scan {
+      0%   { transform: translateY(-100%); }
+      100% { transform: translateY(400%); }
+    }
+    @keyframes dot-blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.2; }
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────────────── */
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.06) 2px,
+        rgba(0,0,0,0.06) 4px
+      );
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      background: var(--bg-panel);
+    }
+
+    .header-logo {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--cse-color-ok);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .header-sep { color: var(--border-bright); }
+
+    .header-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      letter-spacing: 0.06em;
+    }
+
+    .header-time {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .main {
+      padding: 32px;
+      display: grid;
+      gap: 32px;
+    }
+
+    /* ── Section label ───────────────────────────────────────── */
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Device Grid ─────────────────────────────────────────── */
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+
+    .device-card {
+      background: var(--bg-card);
+      padding: 18px 20px;
+      border: 1px solid transparent;
+      transition: background 0.3s, border-color 0.3s, color 0.3s, opacity 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Scan line — demo only, reads css-status-engine signal-age state */
+    .device-card[data-signal-age="fresh"]::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cse-color-ok), transparent);
+      opacity: 0.15;
+      animation: scan 3s linear infinite;
+    }
+
+    .device-id {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .device-name {
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 14px;
+      letter-spacing: 0.02em;
+    }
+
+    .device-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .metric {
+      background: rgba(255,255,255,0.02);
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 8px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .device-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Signal dot — reads css-status-engine state via data-signal-age on parent card */
+    .signal-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    [data-signal-age="fresh"]   .signal-dot { background: var(--cse-color-ok);       animation: dot-blink 2s ease-in-out infinite; }
+    [data-signal-age="stale"]   .signal-dot { background: var(--cse-color-warn); }
+    [data-signal-age="timeout"] .signal-dot { background: var(--cse-color-critical);  animation: dot-blink 0.5s ease-in-out infinite; }
+    [data-signal-age="dead"]    .signal-dot { background: var(--cse-color-dead); }
+
+    .signal-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .signal-age-text {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-secondary);
+    }
+
+    /* ── Zone wrapper ────────────────────────────────────────── */
+    .zone-wrapper {
+      border: 1px solid var(--border);
+      padding: 20px;
+      background: var(--bg-panel);
+    }
+
+    .zone-tag {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border: 1px solid var(--border-bright);
+      color: var(--text-secondary);
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+
+    /* ── Code panel ──────────────────────────────────────────── */
+    .code-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 24px;
+    }
+
+    .code-block {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.7;
+      color: #94a3b8;
+      overflow-x: auto;
+    }
+
+    .code-block .kw  { color: #7dd3fc; }
+    .code-block .sel { color: #a5f3fc; }
+    .code-block .val { color: #86efac; }
+    .code-block .cm  { color: #475569; font-style: italic; }
+
+    /* ── Legend ──────────────────────────────────────────────── */
+    .legend {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .legend-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .legend-dot.ok       { background: var(--cse-color-ok); }
+    .legend-dot.warn     { background: var(--cse-color-warn); }
+    .legend-dot.critical { background: var(--cse-color-critical); }
+    .legend-dot.dead     { background: var(--cse-color-dead); }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel);
+    }
+
+    .footer-link {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      letter-spacing: 0.06em;
+    }
+    .footer-link:hover { color: var(--cse-color-ok); }
+
+    .footer-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <span class="header-logo">css-status-engine</span>
+    <span class="header-sep">/</span>
+    <span class="header-sub">CSS selectors as query statements</span>
+    <span class="header-time" id="clock">—</span>
+  </header>
+
+  <main class="main">
+
+    <!-- Legend -->
+    <div>
+      <div class="section-label">Signal State Vocabulary</div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot ok"></span>fresh — signal within expected interval</div>
+        <div class="legend-item"><span class="legend-dot warn"></span>stale — signal delayed</div>
+        <div class="legend-item"><span class="legend-dot critical"></span>timeout — signal absent</div>
+        <div class="legend-item"><span class="legend-dot dead"></span>dead — device offline</div>
+      </div>
+    </div>
+
+    <!-- Device Grid — Zone A (Standard) -->
+    <div>
+      <div class="section-label">Zone A — Standard</div>
+      <div class="device-grid" data-zone="A">
+
+        <div class="device-card"
+          data-device="robot-01"
+          data-signal-age="fresh"
+          data-value-state="normal"
+          data-priority="standard"
+          data-load="normal">
+          <div class="device-id">DEV-0041</div>
+          <div class="device-name">Robot Arm A1</div>
+          <div class="device-metrics">
+            <div class="metric">
+              <div class="metric-label">Temp</div>
+              <div class="metric-value">42°C</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Load</div>
+              <div class="metric-value">68%</div>
+            </div>
+          </div>
+          <div class="device-footer">
+            <div class="signal-label">
+              <span class="signal-dot"></span>
+              <span>fresh</span>
+            </div>
+            <span class="signal-age-text">0.3s ago</span>
+          </div>
+        </div>
+
+        <div class="device-card"
+          data-device="sensor-02"
+          data-signal-age="fresh"
+          data-value-state="warning"
+          data-priority="standard"
+          data-load="normal">
+          <div class="device-id">SEN-0019</div>
+          <div class="device-name">Pressure Sensor B</div>
+          <div class="device-metrics">
+            <div class="metric">
+              <div class="metric-label">kPa</div>
+              <div class="metric-value">187</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Δ</div>
+              <div class="metric-value">+12%</div>
+            </div>
+          </div>
+          <div class="device-footer">
+            <div class="signal-label">
+              <span class="signal-dot"></span>
+              <span>fresh</span>
+            </div>
+            <span class="signal-age-text">1.1s ago</span>
+          </div>
+        </div>
+
+        <div class="device-card"
+          data-device="sensor-03"
+          data-signal-age="stale"
+          data-value-state="normal"
+          data-priority="standard"
+          data-load="high">
+          <div class="device-id">SEN-0031</div>
+          <div class="device-name">Flow Meter C</div>
+          <div class="device-metrics">
+            <div class="metric">
+              <div class="metric-label">L/min</div>
+              <div class="metric-value">23.4</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Load</div>
+              <div class="metric-value">91%</div>
+            </div>
+          </div>
+          <div class="device-footer">
+            <div class="signal-label">
+              <span class="signal-dot"></span>
+              <span>stale + high load</span>
+            </div>
+            <span class="signal-age-text">8.2s ago</span>
+          </div>
+        </div>
+
+        <div class="device-card"
+          data-device="iot-04"
+          data-signal-age="fresh"
+          data-value-state="frozen"
+          data-priority="standard"
+          data-signal-rhythm="irregular">
+          <div class="device-id">IOT-0007</div>
+          <div class="device-name">Temp Sensor D</div>
+          <div class="device-metrics">
+            <div class="metric">
+              <div class="metric-label">°C</div>
+              <div class="metric-value">22.0</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Rhythm</div>
+              <div class="metric-value">irreg.</div>
+            </div>
+          </div>
+          <div class="device-footer">
+            <div class="signal-label">
+              <span class="signal-dot"></span>
+              <span>frozen value</span>
+            </div>
+            <span class="signal-age-text">2.0s ago</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Device Grid — Zone B (Critical) -->
+    <div>
+      <div class="section-label">Zone B — Critical</div>
+      <div class="zone-wrapper" data-zone="critical-zone">
+        <div class="zone-tag">critical-zone</div>
+        <div class="device-grid">
+
+          <div class="device-card"
+            data-device="robot-05"
+            data-signal-age="timeout"
+            data-value-state="critical"
+            data-priority="critical">
+            <div class="device-id">ROB-0092</div>
+            <div class="device-name">Welding Bot X2</div>
+            <div class="device-metrics">
+              <div class="metric">
+                <div class="metric-label">Temp</div>
+                <div class="metric-value">—</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Status</div>
+                <div class="metric-value">FAIL</div>
+              </div>
+            </div>
+            <div class="device-footer">
+              <div class="signal-label">
+                <span class="signal-dot"></span>
+                <span>timeout · critical</span>
+              </div>
+              <span class="signal-age-text">42s ago</span>
+            </div>
+          </div>
+
+          <div class="device-card"
+            data-device="sensor-06"
+            data-signal-age="stale"
+            data-value-state="warning"
+            data-priority="high">
+            <div class="device-id">SEN-0055</div>
+            <div class="device-name">Gas Detector E</div>
+            <div class="device-metrics">
+              <div class="metric">
+                <div class="metric-label">ppm</div>
+                <div class="metric-value">340</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Limit</div>
+                <div class="metric-value">500</div>
+              </div>
+            </div>
+            <div class="device-footer">
+              <div class="signal-label">
+                <span class="signal-dot"></span>
+                <span>stale (critical zone)</span>
+              </div>
+              <span class="signal-age-text">6.7s ago</span>
+            </div>
+          </div>
+
+          <div class="device-card"
+            data-device="device-07"
+            data-signal-age="dead"
+            data-value-state="normal"
+            data-priority="standard">
+            <div class="device-id">DEV-0013</div>
+            <div class="device-name">Edge Node F</div>
+            <div class="device-metrics">
+              <div class="metric">
+                <div class="metric-label">CPU</div>
+                <div class="metric-value">—</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Net</div>
+                <div class="metric-value">—</div>
+              </div>
+            </div>
+            <div class="device-footer">
+              <div class="signal-label">
+                <span class="signal-dot"></span>
+                <span>dead</span>
+              </div>
+              <span class="signal-age-text">∞</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Code panel -->
+    <div>
+      <div class="section-label">How It Works — CSS as Query</div>
+      <div class="code-panel">
+        <pre class="code-block"><span class="cm">/* The only JS required — update data-* attributes */</span>
+element.dataset.signalAge = <span class="val">'timeout'</span>;
+element.dataset.priority  = <span class="val">'critical'</span>;
+
+<span class="cm">/* CSS selector = WHERE clause */</span>
+<span class="sel">[data-signal-age=<span class="val">"timeout"</span>][data-priority=<span class="val">"critical"</span>]</span> {
+  <span class="kw">animation</span>: cse-border-flash 0.3s step-end infinite;
+  <span class="kw">background</span>: var(--cse-bg-critical);
+}
+
+<span class="cm">/* Zone context = scoped query */</span>
+<span class="sel">[data-zone=<span class="val">"critical-zone"</span>] [data-signal-age=<span class="val">"stale"</span>]</span> {
+  <span class="kw">color</span>: var(--cse-critical);
+  <span class="kw">animation</span>: fade-pulse 1s ease-in-out infinite;
+}
+
+<span class="cm">/* Cascade = priority logic. No if/else. No JS state. */</span></pre>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <a href="https://github.com/poetheine/css-status-engine" class="footer-link">
+      github.com/poetheine/css-status-engine
+    </a>
+    <span class="footer-badge">MIT · Poetheine · 2026</span>
+  </footer>
+
+  <script>
+    // Clock
+    const clock = document.getElementById('clock');
+    function updateClock() {
+      const now = new Date();
+      clock.textContent = now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Simulate live signal age updates
+    const devices = [
+      { id: '[data-device="robot-01"]',   cycle: 800  },
+      { id: '[data-device="sensor-02"]',  cycle: 1100 },
+      { id: '[data-device="sensor-03"]',  cycle: 8000 },
+      { id: '[data-device="iot-04"]',     cycle: 2000 },
+      { id: '[data-device="robot-05"]',   cycle: null },
+      { id: '[data-device="sensor-06"]',  cycle: 6700 },
+    ];
+
+    devices.forEach(({ id, cycle }) => {
+      if (!cycle) return;
+      const el = document.querySelector(id);
+      if (!el) return;
+      const ageEl = el.querySelector('.signal-age-text');
+      let elapsed = 0;
+      setInterval(() => {
+        elapsed += 100;
+        const s = (elapsed / 1000).toFixed(1);
+        if (ageEl) ageEl.textContent = s + 's ago';
+        if (elapsed >= cycle) elapsed = 0;
+      }, 100);
+    });
+  </script>
+</body>
+</html>

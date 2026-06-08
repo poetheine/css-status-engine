@@ -1,0 +1,151 @@
+/**
+ * css-status-engine — Reference Stylesheet
+ * 
+ * CSS selectors as query statements.
+ * CSS declarations as UI data.
+ *
+ * MIT License © 2026 Poetheine (공인식 / Jake Gong)
+ * https://github.com/poetheine/css-status-engine
+ */
+
+/* ─── Custom Properties ──────────────────────────────────────────────────── */
+
+:root {
+  /* Status colors */
+  --cse-color-ok:            #4bd28f;
+  --cse-color-warn:          #ffaa00;
+  --cse-color-critical:      #ff4d4d;
+  --cse-color-dead:          #8a8a8a;
+
+  /* Background tints */
+  --cse-bg-ok:               rgba(75, 210, 143, 0.08);
+  --cse-bg-warn:             rgba(255, 170, 0, 0.08);
+  --cse-bg-critical:         rgba(255, 77, 77, 0.08);
+
+  /* Animation */
+  --cse-pulse-duration:      0.8s;
+  --cse-fade-duration:       1.2s;
+}
+
+/* ─── Animations ─────────────────────────────────────────────────────────── */
+
+@keyframes cse-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+@keyframes cse-fade-pulse {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 0.15; }
+}
+
+@keyframes cse-border-flash {
+  0%, 100% { border-color: var(--cse-color-critical); }
+  50%       { border-color: transparent; }
+}
+
+/* ─── Base ───────────────────────────────────────────────────────────────── */
+
+[data-device] {
+  transition: color 0.2s, background 0.2s, opacity 0.2s;
+}
+
+/* ─── Signal Age (Freshness) ─────────────────────────────────────────────── */
+
+[data-signal-age="fresh"] {
+  color: var(--cse-color-ok);
+}
+
+[data-signal-age="stale"] {
+  color: var(--cse-color-warn);
+}
+
+[data-signal-age="timeout"] {
+  color: var(--cse-color-critical);
+  animation: cse-fade-pulse var(--cse-fade-duration) ease-in-out infinite;
+}
+
+[data-signal-age="dead"] {
+  color: var(--cse-color-dead);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ─── Value State ────────────────────────────────────────────────────────── */
+
+[data-value-state="normal"] {
+  background: transparent;
+}
+
+[data-value-state="warning"] {
+  background: var(--cse-bg-warn);
+}
+
+[data-value-state="critical"] {
+  background: var(--cse-bg-critical);
+}
+
+[data-value-state="frozen"] {
+  /* Value present but not changing — sensor may be stuck */
+  outline: 2px dashed var(--cse-color-warn);
+  outline-offset: 2px;
+}
+
+/* ─── Signal Rhythm (Timing Anomaly) ────────────────────────────────────── */
+
+[data-signal-rhythm="regular"] {
+  /* baseline */
+}
+
+[data-signal-rhythm="irregular"] {
+  border-style: dashed;
+}
+
+[data-signal-rhythm="slow"] {
+  opacity: 0.75;
+}
+
+/* ─── Priority ───────────────────────────────────────────────────────────── */
+
+[data-priority="low"]      { --cse-pulse-duration: 1.6s; }
+[data-priority="standard"] { --cse-pulse-duration: 0.8s; }
+[data-priority="high"]     { --cse-pulse-duration: 0.5s; }
+[data-priority="critical"] { --cse-pulse-duration: 0.3s; }
+
+/* ─── Compound Conditions (Cascade as Priority Logic) ────────────────────── */
+
+/* Stale signal + high load → elevated warning */
+[data-signal-age="stale"][data-load="high"] {
+  border: 2px solid var(--cse-color-warn);
+  background: var(--cse-bg-warn);
+}
+
+/* Timeout + critical priority → urgent alert */
+[data-signal-age="timeout"][data-priority="critical"] {
+  animation: cse-pulse var(--cse-pulse-duration) ease-in-out infinite;
+  border: 2px solid var(--cse-color-critical);
+}
+
+/* Timeout + any value anomaly → maximum severity */
+[data-signal-age="timeout"][data-value-state="critical"] {
+  animation: cse-border-flash 0.3s step-end infinite;
+  background: var(--cse-bg-critical);
+}
+
+/* Frozen value + long stale → likely hardware fault */
+[data-value-state="frozen"][data-signal-age="stale"] {
+  outline: 2px dashed var(--cse-color-critical);
+}
+
+/* ─── Zone Context ───────────────────────────────────────────────────────── */
+
+/* Zone-wide tint when any device in zone has timeout */
+[data-zone] [data-signal-age="timeout"] {
+  box-shadow: 0 0 0 1px var(--cse-color-critical);
+}
+
+[data-zone="critical-zone"] [data-signal-age="stale"] {
+  /* Stricter threshold in critical zones */
+  color: var(--cse-color-critical);
+  animation: cse-fade-pulse var(--cse-fade-duration) ease-in-out infinite;
+}

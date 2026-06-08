@@ -1,0 +1,34 @@
+{
+  "name": "css-status-engine",
+  "version": "0.1.0",
+  "description": "CSS selectors as query statements. CSS declarations as UI data. Schema-driven real-time status visualization.",
+  "main": "css-status-engine.css",
+  "style": "css-status-engine.css",
+  "files": [
+    "css-status-engine.css",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "css",
+    "status",
+    "iot",
+    "dashboard",
+    "real-time",
+    "schema-driven",
+    "data-attributes",
+    "physical-ai",
+    "mqtt",
+    "monitoring"
+  ],
+  "author": "공인식 (Enchic Gong) <alwayswithya@gmail.com> (https://github.com/poetheine)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/poetheine/css-status-engine.git"
+  },
+  "homepage": "https://github.com/poetheine/css-status-engine#readme",
+  "bugs": {
+    "url": "https://github.com/poetheine/css-status-engine/issues"
+  }
+}
